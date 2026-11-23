@@ -30,6 +30,7 @@ from .learning import (
     test_telegram,
 )
 from .progress import Progress
+from . import runlock
 from .llm import summarize
 from .pipeline import PipelineNotReady, collect, load_digest
 from .relevance import is_relevant
@@ -103,6 +104,9 @@ def cmd_run(args: argparse.Namespace) -> int:
     settings = load_settings(Path(args.settings) if args.settings else None)
     topic = load_topic(args.topic, Path(args.topic_config) if args.topic_config else None)
     ensure_dirs(settings)
+    if not runlock.acquire(settings["paths"]["state_dir"]):
+        print("another intel run is already active; refusing to start a second one", file=sys.stderr)
+        return 6
     glossary = load_glossary()
     if not args.digest and not getattr(args, "fake", False):
         progress.stage("检查浏览器/CDP")
@@ -275,6 +279,9 @@ def cmd_collect(args: argparse.Namespace) -> int:
     settings = load_settings(Path(args.settings) if args.settings else None)
     topic = load_topic(args.topic, Path(args.topic_config) if args.topic_config else None)
     ensure_dirs(settings)
+    if not runlock.acquire(settings["paths"]["state_dir"]):
+        print("another intel run is already active; refusing to start a second one", file=sys.stderr)
+        return 6
     progress.stage("检查浏览器/CDP")
     cdp_ok, cdp_detail = agent_browser.ensure_cdp(settings)
     progress.finish(cdp_detail if cdp_ok else f"警告：{cdp_detail}")

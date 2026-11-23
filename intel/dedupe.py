@@ -133,26 +133,56 @@ def should_cluster(left: Article, right: Article, boost_entities: list[str]) -> 
 
 
 def group_articles(
-    articles: list[Article], boost_entities: list[str] | None = None, threshold: float = 0.90
+    articles: list[Article],
+    boost_entities: list[str] | None = None,
+    threshold: float = 0.90,
+    max_candidates: int = 200,
+    recent_compare: int = 20,
 ) -> list[list[Article]]:
+    """Group related articles without comparing every pair.
+
+    A naive all-pairs loop is O(n^2) and was the source of multi-hour runs and
+    multi-GB RSS on large feed sets. Candidate groups are selected through an
+    inverted token index, with a small unconditional comparison against the
+    most recent groups for paraphrases that share no tokens.
+    """
     boost_entities = boost_entities or []
     groups: list[list[Article]] = []
     by_url: dict[str, int] = {}
+    token_index: dict[str, set[int]] = {}
+
     for article in articles:
         key = canonicalize_url(article.url)
         if key in by_url:
             groups[by_url[key]].append(article)
             continue
+
+        tokens = _tokens(article)
+        scores: dict[int, int] = {}
+        for token in tokens:
+            for idx in token_index.get(token, ()):
+                scores[idx] = scores.get(idx, 0) + 1
+        candidates = sorted(scores, key=scores.get, reverse=True)[:max_candidates]
+        if not candidates:
+            candidates = list(range(max(0, len(groups) - recent_compare), len(groups)))
+        else:
+            recent = range(max(0, len(groups) - recent_compare), len(groups))
+            candidates = list(dict.fromkeys(list(candidates) + list(recent)))
+
         placed = False
-        for idx, group in enumerate(groups):
-            if any(should_cluster(article, member, boost_entities) for member in group):
-                group.append(article)
+        for idx in candidates:
+            if any(should_cluster(article, member, boost_entities) for member in groups[idx]):
+                groups[idx].append(article)
                 by_url[key] = idx
                 placed = True
                 break
         if not placed:
-            by_url[key] = len(groups)
+            idx = len(groups)
             groups.append([article])
+            by_url[key] = idx
+
+        for token in tokens:
+            token_index.setdefault(token, set()).add(by_url[key])
     return groups
 
 

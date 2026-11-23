@@ -47,7 +47,8 @@ class Progress:
         filled = int(width * pct / 100)
         bar = "#" * filled + "-" * (width - filled)
         detail = f" {label}" if label else ""
-        self._write(f"[{self.elapsed}] {self._stage} [{bar}] {done}/{total}{detail}", newline=False)
+        memory = f" · RAM {_rss_mb()}MB" if _rss_mb() else ""
+        self._write(f"[{self.elapsed}] {self._stage} [{bar}] {done}/{total}{detail}{memory}", newline=False)
 
     def info(self, message: str) -> None:
         self._write(f"[{self.elapsed}] {message}", newline=True)
@@ -57,6 +58,17 @@ class Progress:
             self._write("", newline=True)
         if message:
             self._write(f"[{self.elapsed}] {message}", newline=True)
+
+
+def _rss_mb() -> int:
+    try:
+        with open("/proc/self/status", encoding="ascii") as handle:
+            for line in handle:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) // 1024
+    except OSError:
+        pass
+    return 0
 
 
 def _fmt(seconds: float) -> str:
