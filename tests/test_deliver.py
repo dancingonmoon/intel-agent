@@ -89,6 +89,27 @@ class DeliveryRoutingTests(unittest.TestCase):
         joined = "\n".join(lines)
         self.assertNotRegex(joined, "[А-Яа-яЁё]")
 
+    def test_feishu_publish_failure_still_posts_notification(self):
+        from intel.deliver import send_feishu
+
+        path = Path(self.tmp.name) / "report.md"
+        path.write_text("# report\n", encoding="utf-8")
+        with patch(
+            "intel.feishu.publish",
+            return_value={"ok": False, "error": "need_user_authorization"},
+        ), patch("intel.feishu.send_link", return_value=(True, "sent")) as link:
+            result = send_feishu(
+                self.digest,
+                self.report,
+                self.topic,
+                "ru-tetra",
+                path,
+                {"open_id": "ou_test", "as": "bot"},
+            )
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["post_fallback"])
+        link.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

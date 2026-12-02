@@ -177,12 +177,28 @@ def send_email(text: str, settings: dict, subject: str) -> tuple[bool, str]:
 
 def send_feishu(digest: Digest, report: Report, topic: dict, topic_id: str, path: Path, cfg: dict) -> dict:
     """Publish the Markdown as a Feishu docx and DM a card with the link."""
-    from .feishu import publish, send_card
+    from .feishu import publish, send_card, send_link
 
     title = f"{topic.get('name', topic_id)} {report.report_date}"
     pub = publish(path, title)
     if not pub.get("ok"):
-        return {"ok": False, "error": pub.get("error", "publish failed")}
+        error = str(pub.get("error", "publish failed"))
+        # The bot token can still post even when the user token needed to
+        # import a docx has expired. Do not leave the user with no notification.
+        lines = _headline_lines(digest, report, limit=5)
+        text = (
+            f"**{title}**\n\n"
+            f"完整报告已生成，但飞书文档发布失败：{error}\n\n"
+            + "\n".join(lines)
+            + "\n\n请运行 `lark-cli auth login` 后重发；本地 Markdown 已保存。"
+        )
+        ok, output = send_link("", text, str(cfg.get("open_id", "")), str(cfg.get("as", "bot")))
+        return {
+            "ok": False,
+            "error": error,
+            "post_fallback": ok,
+            "output": output,
+        }
     ok, output = send_card(
         pub["url"],
         title,
