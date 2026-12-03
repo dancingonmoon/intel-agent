@@ -18,7 +18,7 @@ class RenderTests(unittest.TestCase):
     def test_renders_citations_from_digest(self):
         self.report.title_en = {"it_0001": "Rosel launches upgraded TETRA base stations"}
         text = render_markdown(self.digest, self.report, self.topic)
-        self.assertIn("俄罗斯专网通信", text)
+        self.assertIn("俄语区专网通信", text)
         self.assertIn("https://example.com/fixture/rosel-base-stations", text)
         self.assertIn("Rosel launches upgraded TETRA base stations", text)
         self.assertNotIn("Rosel 量产升级版 TETRA 基站", text)
@@ -64,6 +64,12 @@ class RenderTests(unittest.TestCase):
         text = render_markdown(self.digest, self.report, self.topic)
         self.assertNotIn("中文标题XYZ", text)
         self.assertNotRegex(text, "[А-Яа-яЁё]")
+
+    def test_country_table_is_present_and_ordered(self):
+        text = render_markdown(self.digest, self.report, self.topic)
+        self.assertIn("## 三、按国家", text)
+        self.assertIn("| 国家 | 条目 | 代表动态 |", text)
+        self.assertIn("| 俄罗斯 |", text)
 
     def test_final_output_has_no_cyrillic(self):
         self.report.sections["industry"][0].summary_zh = "РТК-Сервис 总经理说，国产化仍需验证。"

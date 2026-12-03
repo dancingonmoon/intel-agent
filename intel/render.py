@@ -18,6 +18,7 @@ from .contracts import (
     Report,
     ReportItem,
 )
+from .relevance import contains_term
 
 
 def _fmt_date(value: str) -> str:
@@ -211,11 +212,46 @@ def _confidence_zh(value: str) -> str:
 
 def _letter(facet: str) -> str:
     return {
-        "contracts": "三",
-        "industry": "四",
-        "technology": "五",
-        "players": "六",
+        "contracts": "四",
+        "industry": "五",
+        "technology": "六",
+        "players": "七",
     }.get(facet, "")
+
+
+def _country_of(item: Item, topic: dict) -> str:
+    countries = topic.get("countries") or {}
+    text = (item.title_original + " " + item.snippet).lower().replace("ё", "е")
+    for code in countries.get("order") or []:
+        if any(contains_term(text, str(term)) for term in (countries.get("terms") or {}).get(code, [])):
+            return str(code)
+    return ""
+
+
+def _country_rows(digest: Digest, report: Report, topic: dict) -> list[tuple[str, int, str]]:
+    countries = topic.get("countries") or {}
+    labels = countries.get("labels") or {}
+    order = countries.get("order") or []
+    grouped: dict[str, list[Item]] = {}
+    seen: set[str] = set()
+    for entries in report.sections.values():
+        for entry in entries:
+            if entry.item_id in seen:
+                continue
+            seen.add(entry.item_id)
+            item = digest.items_by_id.get(entry.item_id)
+            if item:
+                grouped.setdefault(_country_of(item, topic) or "OTHER", []).append(item)
+
+    rows: list[tuple[str, int, str]] = []
+    for code in list(order) + (["OTHER"] if grouped.get("OTHER") else []):
+        items = grouped.get(code) or []
+        if not items:
+            continue
+        label = labels.get(code, "其他国家/地区" if code == "OTHER" else code)
+        titles = "；".join(_display_title(item, report) for item in items[:3])
+        rows.append((label, len(items), titles))
+    return rows
 
 
 def render_markdown(digest: Digest, report: Report, topic: dict) -> str:
@@ -259,6 +295,18 @@ def render_markdown(digest: Digest, report: Report, topic: dict) -> str:
         lines.append("本周暂无足够数据。")
     lines.append("")
 
+    lines.append("## 三、按国家")
+    lines.append("")
+    country_rows = _country_rows(digest, report, topic)
+    if country_rows:
+        lines.append("| 国家 | 条目 | 代表动态 |")
+        lines.append("| --- | ---: | --- |")
+        for label, count, titles in country_rows:
+            lines.append(f"| {label} | {count} | {titles} |")
+    else:
+        lines.append("暂无按国家归类的入选条目。")
+    lines.append("")
+
     for facet in FACETS:
         lines.append(f"## {_letter(facet)}、{FACET_LABELS[facet]}")
         lines.append("")
@@ -273,7 +321,7 @@ def render_markdown(digest: Digest, report: Report, topic: dict) -> str:
                 continue
             lines.extend(_render_item(entry, item, digest, report))
 
-    lines.append("## 七、值得继续跟踪")
+    lines.append("## 八、值得继续跟踪")
     lines.append("")
     if report.watchlist:
         for entry in report.watchlist:
@@ -290,7 +338,7 @@ def render_markdown(digest: Digest, report: Report, topic: dict) -> str:
         lines.append("暂无需要持续跟踪的条目。")
     lines.append("")
 
-    lines.append("## 八、覆盖与缺口")
+    lines.append("## 九、覆盖与缺口")
     lines.append("")
     coverage = report.coverage
     if coverage.ok:

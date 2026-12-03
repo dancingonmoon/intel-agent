@@ -5,9 +5,11 @@ Yandex News. Configure a topic and its sources, run it manually or on a timer,
 and get a Markdown report with citations, event clustering and source-health
 feedback.
 
-The bundled topic is **Russian PMR / private networks**: TETRA, DMR/dPMR/NXDN/
-P25, PoC/PTT, trunked radio, professional radios, dispatch communications and
-Private LTE. The engine is generic; copy the topic YAML to track another market.
+The bundled topic is **Russian-speaking PMR / private networks**: TETRA,
+DMR/dPMR/NXDN/P25, MCX/PoC/PTT, trunked radio, professional radios, dispatch
+communications and Private LTE, across Russia, Kazakhstan, Uzbekistan, Belarus
+and Kyrgyzstan. The report includes a country table ordered by PMR market size.
+The engine is generic; copy the topic YAML to track another market.
 
 ## Why it is different
 
