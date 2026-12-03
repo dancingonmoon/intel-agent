@@ -30,6 +30,7 @@ from .learning import (
     test_telegram,
 )
 from .progress import Progress
+from .preflight import check_network
 from . import runlock
 from .llm import summarize
 from .pipeline import PipelineNotReady, collect, load_digest
@@ -109,6 +110,15 @@ def cmd_run(args: argparse.Namespace) -> int:
         return 6
     glossary = load_glossary()
     if not args.digest and not getattr(args, "fake", False):
+        progress.stage("检查网络/VPN")
+        if not args.skip_network_check:
+            net_ok, net_detail = check_network(settings)
+            progress.finish(net_detail)
+            if not net_ok:
+                print(f"error: {net_detail}", file=sys.stderr)
+                return 7
+        else:
+            progress.finish("已跳过网络检查")
         progress.stage("检查浏览器/CDP")
         cdp_ok, cdp_detail = agent_browser.ensure_cdp(settings)
         progress.finish(cdp_detail if cdp_ok else f"警告：{cdp_detail}")
@@ -282,6 +292,14 @@ def cmd_collect(args: argparse.Namespace) -> int:
     if not runlock.acquire(settings["paths"]["state_dir"]):
         print("another intel run is already active; refusing to start a second one", file=sys.stderr)
         return 6
+    if not args.skip_network_check:
+        net_ok, net_detail = check_network(settings)
+        progress.finish(net_detail)
+        if not net_ok:
+            print(f"error: {net_detail}", file=sys.stderr)
+            return 7
+    else:
+        progress.finish("已跳过网络检查")
     progress.stage("检查浏览器/CDP")
     cdp_ok, cdp_detail = agent_browser.ensure_cdp(settings)
     progress.finish(cdp_detail if cdp_ok else f"警告：{cdp_detail}")
@@ -526,6 +544,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--dry-run", action="store_true", help="print delivery payloads without sending")
     run.add_argument("--deliver-all", action="store_true", help="force WeChat and email even if disabled in config")
     run.add_argument("--force-deliver", action="store_true", help="ignore the per-day delivery ledger")
+    run.add_argument("--skip-network-check", action="store_true", help="skip the VPN/news preflight")
     run.set_defaults(func=cmd_run)
 
     collect_cmd = sub.add_parser("collect", help="run source adapters and write digest.json")
@@ -534,6 +553,7 @@ def build_parser() -> argparse.ArgumentParser:
     collect_cmd.add_argument("--settings", default="")
     collect_cmd.add_argument("--window-hours", type=int, default=0)
     collect_cmd.add_argument("--out", default="")
+    collect_cmd.add_argument("--skip-network-check", action="store_true", help="skip the VPN/news preflight")
     collect_cmd.set_defaults(func=cmd_collect)
 
     research = sub.add_parser("research", help="deep research: long window, evidence table, long report")

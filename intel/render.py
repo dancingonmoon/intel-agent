@@ -54,12 +54,9 @@ def _display_title(item: Item, report: Report, fallback: str = "") -> str:
     translated = (report.title_en.get(item.item_id) or "").strip()
     if translated:
         return translated
-    if fallback.strip():
-        return fallback
-    for entries in report.sections.values():
-        for entry in entries:
-            if entry.item_id == item.item_id and entry.title_zh.strip():
-                return entry.title_zh
+    # Never fall back to the Chinese title_zh for a non-Chinese/English title:
+    # the user asked for an English translation, and the final guard will
+    # transliterate the original if the model omitted title_en.
     return item.title_original
 
 
@@ -69,8 +66,6 @@ def _original_display(item: Item, report: Report, fallback: str = "") -> tuple[s
     translated = (report.title_en.get(item.item_id) or "").strip()
     if translated:
         return "原文（英译）", translated
-    if fallback.strip():
-        return "原文（中文译名）", fallback
     return "原文", item.title_original
 
 
@@ -188,7 +183,7 @@ def build_fallback_report(
 
 
 def _render_item(entry: ReportItem, item: Item, digest: Digest, report: Report) -> list[str]:
-    lines = [f"### {entry.title_zh}".rstrip(), ""]
+    lines = [f"### {_display_title(item, report)}".rstrip(), ""]
     label, original = _original_display(item, report, entry.title_zh)
     lines.append(f"- **{label}**：{original}")
     lines.append(f"- **来源/日期**：{item.source} · {_fmt_date(item.published_at)}")

@@ -16,10 +16,12 @@ class RenderTests(unittest.TestCase):
         self.topic = load_topic("ru-tetra")
 
     def test_renders_citations_from_digest(self):
+        self.report.title_en = {"it_0001": "Rosel launches upgraded TETRA base stations"}
         text = render_markdown(self.digest, self.report, self.topic)
         self.assertIn("俄罗斯专网通信", text)
         self.assertIn("https://example.com/fixture/rosel-base-stations", text)
-        self.assertIn("Rosel 量产升级版 TETRA 基站", text)
+        self.assertIn("Rosel launches upgraded TETRA base stations", text)
+        self.assertNotIn("Rosel 量产升级版 TETRA 基站", text)
         self.assertIn("另有 3 家报道", text)
         self.assertIn("降级来源：x", text)
 
@@ -49,6 +51,19 @@ class RenderTests(unittest.TestCase):
         self.assertIn("Rosel launches upgraded TETRA base stations", text)
         self.assertIn("原文（英译）", text)
         self.assertNotIn("«Росэл» запустил серийное производство", text)
+
+    def test_russian_without_title_en_uses_transliteration_not_chinese(self):
+        self.report.title_en = {}
+        target = None
+        for entries in self.report.sections.values():
+            for entry in entries:
+                if entry.item_id == "it_0001":
+                    target = entry
+                    entry.title_zh = "中文标题XYZ"
+        self.assertIsNotNone(target)
+        text = render_markdown(self.digest, self.report, self.topic)
+        self.assertNotIn("中文标题XYZ", text)
+        self.assertNotRegex(text, "[А-Яа-яЁё]")
 
     def test_final_output_has_no_cyrillic(self):
         self.report.sections["industry"][0].summary_zh = "РТК-Сервис 总经理说，国产化仍需验证。"
