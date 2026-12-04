@@ -73,7 +73,12 @@ def fetch(
             "%{http_code}\t%{url_effective}",
         ]
         cmd.extend(_proxy_args(proxy))
-        for key, value in (headers or {}).items():
+        request_headers = {
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "ru,en;q=0.9",
+        }
+        request_headers.update(headers or {})
+        for key, value in request_headers.items():
             cmd.extend(["-H", f"{key}: {value}"])
         cmd.append(url)
         try:

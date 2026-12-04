@@ -11,7 +11,7 @@ from .contracts import Cluster, Digest, Facets, Item, SourceHealth, Window
 from .dedupe import best_member, canonicalize_url, group_articles
 from .relevance import classify, contains_term, detect_lang, is_relevant
 from .sources import brave as brave_source
-from .sources import rss, telegram
+from .sources import html_news, rss, telegram
 from .sources.base import Article, SourceResult
 from .store import Store
 
@@ -59,6 +59,7 @@ def _count_tasks(topic: dict) -> int:
     if "gdelt" in priority and "gdelt" not in disabled:
         total += len(queries.get("gdelt") or [])
     total += sum(1 for url in queries.get("rss") or [] if str(url) not in disabled)
+    total += len(queries.get("html_news") or [])
     total += sum(
         1 for channel in queries.get("telegram_channels") or [] if f"telegram:@{channel}" not in disabled
     )
@@ -109,6 +110,13 @@ def _collect_results(topic: dict, settings: dict, window_hours: int, progress=No
             continue
         results.append(rss.fetch_generic_rss(str(url), settings, lang=str(topic.get("languages", ["ru"])[0])))
         tick(f"RSS: {url}")
+        time.sleep(0.4)
+
+    for entry in queries.get("html_news") or []:
+        if not isinstance(entry, dict):
+            continue
+        results.append(html_news.fetch_listing(entry, settings))
+        tick(f"HTML: {entry.get('source') or entry.get('url', '')}")
         time.sleep(0.4)
 
     for channel in queries.get("telegram_channels") or []:

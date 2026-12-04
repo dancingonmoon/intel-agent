@@ -25,7 +25,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "http": {
         "timeout_seconds": 25,
         "retries": 2,
-        "user_agent": "intel-agent/0.1",
+        "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     },
     "browser": {
         "mode": "cdp",

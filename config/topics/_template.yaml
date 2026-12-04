@@ -48,3 +48,6 @@ queries:
     - 'example-keyword lang:en'
   telegram_channels: []
   rss: []
+  # Curated HTML listings for sites without a usable RSS feed:
+  # - url, source, item_selector, title_selector, link_selector, date_selector
+  html_news: []

@@ -10,6 +10,7 @@ to the bundled topic never conflict with local changes.
 | Kind | ID form | Adapter | Notes |
 |---|---|---|---|
 | RSS/Atom | the feed URL | `sources/rss.py` | Titles, links, dates; also used for vendor newsrooms |
+| HTML listing | a curated news URL | `sources/html_news.py` | For sites with no RSS; CSS selectors per entry |
 | Telegram | `telegram:@channel` | `sources/telegram.py` | Public preview (`t.me/s/<channel>`), no login |
 | Google News | `google_news_ru`, `google_news_en` | `sources/google_news.py` | Locale-specific RSS |
 | Bing News | `bing_news` | `sources/bing_news.py` | Redirect URLs are unwrapped |
