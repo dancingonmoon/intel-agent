@@ -1,4 +1,4 @@
-"""Fail fast when the proxy/VPN or a core news endpoint is unreachable."""
+"""Fail fast when the proxy/VPN or all core news endpoints are unreachable."""
 
 from __future__ import annotations
 
@@ -7,7 +7,11 @@ from urllib.parse import urlsplit
 
 from .http import fetch
 
-PROBE_URL = "https://news.google.com/rss"
+PROBES = (
+    ("Google News", "https://news.google.com/rss"),
+    ("Bing News", "https://www.bing.com/news"),
+    ("Telegram", "https://t.me/s/CNewsDaily"),
+)
 
 
 def check_network(settings: dict) -> tuple[bool, str]:
@@ -29,11 +33,21 @@ def check_network(settings: dict) -> tuple[bool, str]:
                 "请先打开 VPN，再运行 intel；确认无误可加 --skip-network-check。"
             )
 
-    result = fetch(PROBE_URL, settings, timeout=8, retries=0)
-    if not result.ok:
-        detail = result.error or f"HTTP {result.status}"
-        return False, (
-            f"无法访问新闻源 {PROBE_URL}（{detail}）。"
-            "请检查 VPN/代理后重试；确认无误可加 --skip-network-check。"
-        )
-    return True, "网络可用"
+    ok_sites: list[str] = []
+    failures: list[str] = []
+    for name, url in PROBES:
+        result = fetch(url, settings, timeout=8, retries=0)
+        if result.ok:
+            ok_sites.append(name)
+        else:
+            failures.append(f"{name}: {result.error or 'HTTP ' + str(result.status)}")
+
+    if ok_sites:
+        detail = "网络可用：" + "、".join(ok_sites)
+        if failures:
+            detail += "；不可达：" + "；".join(failures)
+        return True, detail
+    return False, (
+        "无法访问任何核心新闻源（" + "；".join(failures) + "）。"
+        "请检查 VPN/代理后重试；确认无误可加 --skip-network-check。"
+    )
