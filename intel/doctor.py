@@ -102,4 +102,25 @@ def render_checks(checks: list[dict]) -> str:
         else:
             mark = "WARN" if check.get("optional") else "FAIL"
         lines.append(f"[{mark}] {check['name']}: {check['detail']}")
+    failures = [c for c in checks if not c["ok"] and not c.get("optional")]
+    warnings = [c for c in checks if not c["ok"] and c.get("optional")]
+    lines.append("")
+    if not failures:
+        lines.append("结论：核心检查通过，可以运行 `intel run --topic <topic>`。")
+    else:
+        hard = [c["name"] for c in failures]
+        lines.append(f"结论：有 {len(hard)} 项核心检查未通过：{', '.join(hard)}。")
+        if "proxy" in hard:
+            lines.append("  - proxy：VPN/代理未启动或端口不通。需要 VPN 才能访问 Google/Telegram 等信源。")
+        if "cc-switch" in hard:
+            lines.append("  - cc-switch：LLM 网关未启动。先启动 cc-switch，否则报告会降级为无摘要模板。")
+        if "claude-cli" in hard:
+            lines.append("  - claude-cli：未找到 claude 命令，无法生成中文摘要。")
+        if "chrome-cdp" in hard:
+            lines.append("  - chrome-cdp：CDP 未启动。可在运行前执行 scripts/start_chrome_cdp.sh，或由 intel run 自动启动。")
+        if "x-profile" in hard:
+            lines.append("  - x-profile：X 未登录，X 信源会降级；可执行 scripts/x_login.py 登录。")
+        lines.append("  处理完上述项后重新运行 `intel doctor`；`intel run` 会在采集前再次检查，LLM/主渠道不可用会中止。")
+    if warnings:
+        lines.append("提示：" + "；".join(f"{c['name']}（可选）" for c in warnings) + "。")
     return "\n".join(lines)
