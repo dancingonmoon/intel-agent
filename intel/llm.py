@@ -292,6 +292,23 @@ def _report_or_fallback(
         return build_fallback_report(digest, topic, week_items=week_items, reason="invalid-report-shape"), "degraded:invalid-report-shape"
 
 
+def _resolve_provider(provider: str, claude_bin: str | None, host: str, port: int) -> tuple[str, str]:
+    """Resolve the configured provider, trying fallbacks instead of silently
+    returning a template report."""
+    provider = (provider or "auto").lower()
+    if provider != "auto":
+        return provider, provider
+    if claude_bin and preflight(host, port):
+        return "claude-cli", "auto:claude-cli"
+    if os.getenv("ANTHROPIC_API_KEY"):
+        return "anthropic", "auto:anthropic"
+    if claude_bin:
+        # The cc-switch gateway dyl may be down; the CLI can still reach the
+        # upstream API directly, so try it before giving up.
+        return "claude-cli", "auto:claude-cli-direct"
+    return "none", "auto:none"
+
+
 def summarize(
     digest: Digest,
     topic: dict,
@@ -302,18 +319,12 @@ def summarize(
 ) -> tuple[Report, str]:
     """Return (report, status). status is one of ok / none / degraded:<reason>."""
     llm = settings.get("llm", {})
-    provider = str(llm.get("provider", "none")).lower()
+    requested = str(llm.get("provider", "none")).lower()
     claude_bin = shutil.which(str(llm.get("claude_bin", "claude")))
     host = str(llm.get("preflight_host", "127.0.0.1"))
     port = int(llm.get("preflight_port", 15721))
+    provider, resolved = _resolve_provider(requested, claude_bin, host, port)
 
-    if provider == "auto":
-        if claude_bin and preflight(host, port):
-            provider = "claude-cli"
-        elif os.getenv("ANTHROPIC_API_KEY"):
-            provider = "anthropic"
-        else:
-            provider = "none"
     if provider == "none":
         return build_fallback_report(digest, topic, week_items=week_items, reason="provider-none"), "none"
 
@@ -336,7 +347,9 @@ def summarize(
     if not claude_bin:
         return build_fallback_report(digest, topic, week_items=week_items, reason="claude-cli-not-found"), "degraded:claude-cli-not-found"
 
-    if not preflight(host, port):
+    # For explicit claude-cli keep the old preflight behavior; for auto we
+    # already tried the gateway and fell back to a direct CLI call.
+    if provider == "claude-cli" and resolved == "claude-cli" and not preflight(host, port) and requested != "auto":
         return build_fallback_report(digest, topic, week_items=week_items, reason="cc-switch-unreachable"), "degraded:cc-switch-unreachable"
 
     args = [
