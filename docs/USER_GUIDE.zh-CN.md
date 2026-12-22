@@ -248,6 +248,8 @@ intel run --topic ru-tetra
 
 这样长时间运行时可以判断程序仍在工作，而不是卡死。
 
+采集开始前会检查 VPN/Google/Telegram 以及 LLM（cc-switch 网关 15721）。如果 LLM 不可用（例如 cc-switch 未启动），程序会直接中止并提示，不会白跑一轮再得到无摘要模板。
+
 常用参数：
 
 ```bash

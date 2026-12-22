@@ -125,6 +125,14 @@ def cmd_run(args: argparse.Namespace) -> int:
         progress.finish(cdp_detail if cdp_ok else f"警告：{cdp_detail}")
         llm_ok, llm_detail = check_llm(settings)
         progress.finish(llm_detail if llm_ok else f"警告：{llm_detail}")
+        if not llm_ok and not args.allow_degraded:
+            print(
+                "已中止：LLM 不可用，继续跑只会得到无摘要模板报告。"
+                "准备好 cc-switch 后重新运行；"
+                "如确定要跑模板报告，加 --allow-degraded。",
+                file=sys.stderr,
+            )
+            return 8
 
     digest = _load_digest(args, settings, topic, progress=progress)
     digest_path = Path(settings["paths"]["state_dir"]) / "runs" / digest.run_id / "digest.json"
@@ -548,6 +556,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--deliver-all", action="store_true", help="force WeChat and email even if disabled in config")
     run.add_argument("--force-deliver", action="store_true", help="ignore the per-day delivery ledger")
     run.add_argument("--skip-network-check", action="store_true", help="skip the VPN/news preflight")
+    run.add_argument("--allow-degraded", action="store_true", help="continue even if the LLM backend is unavailable (template report)")
     run.set_defaults(func=cmd_run)
 
     collect_cmd = sub.add_parser("collect", help="run source adapters and write digest.json")
@@ -557,6 +566,7 @@ def build_parser() -> argparse.ArgumentParser:
     collect_cmd.add_argument("--window-hours", type=int, default=0)
     collect_cmd.add_argument("--out", default="")
     collect_cmd.add_argument("--skip-network-check", action="store_true", help="skip the VPN/news preflight")
+    collect_cmd.add_argument("--allow-degraded", action="store_true", help="no-op; collect does not call the LLM")
     collect_cmd.set_defaults(func=cmd_collect)
 
     research = sub.add_parser("research", help="deep research: long window, evidence table, long report")
