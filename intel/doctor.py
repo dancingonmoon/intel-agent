@@ -60,6 +60,15 @@ def run_checks(settings: dict | None = None) -> list[dict]:
     llm = settings.get("llm", {})
     host, port = llm.get("preflight_host", "127.0.0.1"), int(llm.get("preflight_port", 15721))
     add("cc-switch", _tcp(str(host), port), f"{host}:{port}")
+    claude_bin = shutil.which(str(llm.get("claude_bin", "claude")))
+    add("claude-cli", claude_bin is not None, claude_bin or "not found")
+    add(
+        "llm",
+        str(llm.get("provider", "auto")).lower() != "none",
+        f"provider={llm.get('provider', 'auto')} claude={claude_bin or '-'} "
+        f"cc-switch={host}:{port} api_key={'set' if __import__('os').getenv('ANTHROPIC_API_KEY') else 'unset'}",
+        optional=True,
+    )
 
     add("agent-browser", shutil.which("agent-browser") is not None, "used for X/Yandex login-state search")
     browser = "/usr/bin/google-chrome" if Path("/usr/bin/google-chrome").exists() else "/usr/bin/microsoft-edge"
