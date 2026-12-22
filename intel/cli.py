@@ -31,6 +31,7 @@ from .learning import (
 )
 from .progress import Progress
 from .preflight import check_network
+from .preflight_llm import check_llm
 from . import runlock
 from .llm import summarize
 from .pipeline import PipelineNotReady, collect, load_digest
@@ -122,6 +123,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         progress.stage("检查浏览器/CDP")
         cdp_ok, cdp_detail = agent_browser.ensure_cdp(settings)
         progress.finish(cdp_detail if cdp_ok else f"警告：{cdp_detail}")
+        llm_ok, llm_detail = check_llm(settings)
+        progress.finish(llm_detail if llm_ok else f"警告：{llm_detail}")
 
     digest = _load_digest(args, settings, topic, progress=progress)
     digest_path = Path(settings["paths"]["state_dir"]) / "runs" / digest.run_id / "digest.json"
